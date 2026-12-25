@@ -1,0 +1,48 @@
+name: Build Nectar (Node.js)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo dosyalarını çek
+        uses: actions/checkout@v4
+
+      - name: nectar.zip dosyasını çıkar
+        run: |
+          mkdir -p extracted
+          unzip -q nectar.zip -d extracted
+
+      - name: package.json klasörünü otomatik bul
+        id: find-pkg
+        run: |
+          PKG_DIR=$(find extracted -name "package.json" -not -path "*/node_modules/*" | head -n 1 | xargs dirname)
+          echo "Bulunan klasör: $PKG_DIR"
+          echo "dir=$PKG_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Bağımlılıkları kur ve build al
+        working-directory: ${{ steps.find-pkg.outputs.dir }}
+        run: |
+          npm install
+          npm run build
+
+      - name: Build çıktısını indirilebilir yap
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nectar-build
+          path: |
+            ${{ steps.find-pkg.outputs.dir }}/dist
+            ${{ steps.find-pkg.outputs.dir }}/build
+            ${{ steps.find-pkg.outputs.dir }}/out
+            ${{ steps.find-pkg.outputs.dir }}/.next
+          if-no-files-found: ignore
